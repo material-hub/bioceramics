@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="bt">
+  <title id="bt">Bioceramics — a tooth over a crystal lattice</title>
+  <defs>
+    <linearGradient id="bbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0e7490"/>
+      <stop offset="1" stop-color="#0a4d61"/>
+    </linearGradient>
+    <radialGradient id="btooth" cx="0.38" cy="0.30" r="0.85">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.6" stop-color="#eef7fa"/>
+      <stop offset="1" stop-color="#c4e2ec"/>
+    </radialGradient>
+  </defs>
+  <rect x="0" y="0" width="64" height="64" rx="14" fill="url(#bbg)"/>
+  <g stroke="#8fd3e6" stroke-width="1.4" opacity="0.30" stroke-linecap="round">
+    <path d="M10 14 H54 M10 26 H54 M10 38 H54 M10 50 H54 M14 10 V54 M26 10 V54 M38 10 V54 M50 10 V54"/>
+  </g>
+  <path fill="url(#btooth)" d="M32 12 C27 12 23.5 13.6 21.8 17 C20.2 20.2 20.8 23.6 21.6 27.4 C22.4 31.4 21.6 37.6 20.6 43.4 C19.9 47.6 22.4 50.6 25.2 48.8 C28 47 28 41.4 28.8 37.4 C29.2 35.4 30.4 35.4 32 35.4 C33.6 35.4 34.8 35.4 35.2 37.4 C36 41.4 36 47 38.8 48.8 C41.6 50.6 44.1 47.6 43.4 43.4 C42.4 37.6 41.6 31.4 42.4 27.4 C43.2 23.6 43.8 20.2 42.2 17 C40.5 13.6 37 12 32 12 Z"/>
+  <circle cx="47" cy="15" r="3.2" fill="#ffcf5c" stroke="#0a4d61" stroke-width="1"/>
+</svg>

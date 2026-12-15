@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bioceramics — Inverse Design Library</title>
+<meta name="description" content="Composition-based machine-learning models for oxide bioceramics: predict Young's modulus, hardness, density and volume per atom for any formula in the browser, browse the genetic-algorithm candidates and the enumerated composition space, and read the validation behind them.">
+<link rel="icon" type="image/svg+xml" href="bioceramics_icon.svg">
+<link rel="alternate icon" type="image/png" href="bioceramics_icon.png">
+<link rel="apple-touch-icon" href="bioceramics_icon.png">
+<meta name="theme-color" content="#0e7490">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bioceramics — Inverse Design Library">
+<meta property="og:title" content="Bioceramics — Inverse Design Library">
+<meta property="og:description" content="Composition-based machine-learning models for oxide bioceramics: predict Young's modulus, hardness, density and volume per atom for any formula in the browser, browse the genetic-algorithm candidates and the enumerated composition space, and read the validation behind them.">
+<meta property="og:url" content="https://material-hub.github.io/bioceramics/">
+<meta property="og:image" content="https://material-hub.github.io/bioceramics/bioceramics_icon.png">
+<meta name="twitter:card" content="summary">
+<style>
+:root{
+  color-scheme:light;
+  --wbg-bg:#ffffff; --wbg-panel:#ffffff; --wbg-surface:#f4f6f8; --wbg-border:#d4d8e0;
+  --wbg-ink:#1a1e2e; --wbg-muted:#6b7280; --wbg-accent:#0e7490; --wbg-accent2:#06b6d4;
+  --wbg-accent-dark:#0b5f75; --wbg-accent-soft:#e9f4f7;
+  --wbg-good:#15803d; --wbg-warn:#a5541a; --wbg-err:#c0392b;
+  --c-enamel:#1f77b4; --c-dentin:#d62728; --c-implant:#2ca02c;
+  --radius:10px;
+  --shadow:0 1px 2px rgba(10,25,50,.07),0 10px 28px rgba(10,25,50,.10);
+}
+*,*::before,*::after{box-sizing:border-box}
+/* Arial Narrow everywhere except inside an equation: KaTeX draws its glyphs from
+   its own font families, and forcing Arial Narrow there breaks every fraction */
+*:not(.katex):not(.katex *){font-family:'Arial Narrow',Arial,sans-serif!important}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--wbg-bg);color:var(--wbg-ink);font:15px/1.5 'Arial Narrow',Arial,sans-serif;min-height:100vh}
+a{color:var(--wbg-accent);text-decoration:none}
+a:hover{text-decoration:underline}
+sub{font-size:.72em}
+button,select,input,textarea{font:inherit}
+:focus-visible{outline:2px solid var(--wbg-accent2);outline-offset:1px}
+
+#attr{background:#eefaf0;color:#15803d;font-size:15px;font-weight:600;text-align:center;
+  padding:9px 18px;border-bottom:1px solid #c3e6c9;line-height:1.5}
+#attr a{color:#15803d;text-decoration:underline}
+#attr .who{font-weight:700}
+
+#titlebar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 28px 12px}
+#titlebar .mark{width:34px;height:34px;flex:0 0 auto}
+#titlebar h1{margin:0;font-size:26px;font-weight:700;letter-spacing:.1px}
+#titlebar .stats{font-size:14px;color:var(--wbg-muted)}
+#titlebar .right{margin-left:auto;display:flex;gap:10px;font-size:14px;align-items:center}
+#titlebar .right a{font-weight:700;border:1px solid var(--wbg-border);border-radius:8px;padding:4px 11px;color:var(--wbg-ink)}
+#titlebar .right a:hover{border-color:var(--wbg-accent);text-decoration:none}
+#titlebar .right .tabbtn{font-weight:700;border:1px solid var(--wbg-border);border-radius:8px;
+  padding:4px 11px;color:var(--wbg-ink);background:#fff;cursor:pointer;font-size:14px}
+#titlebar .right .tabbtn:hover{border-color:var(--wbg-accent)}
+
+#tabbar{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-end;padding:8px 28px 12px;
+  border-bottom:1px solid var(--wbg-border);position:sticky;top:0;z-index:50;background:var(--wbg-bg)}
+.tabgroup>.glabel{font-size:13px;font-weight:700;color:var(--wbg-muted);margin-bottom:6px;letter-spacing:.4px}
+.tabgroup .pills{display:flex;gap:8px;flex-wrap:wrap}
+.tab{padding:7px 13px;font-size:14.5px;font-weight:700;border-radius:9px;border:1px solid var(--wbg-border);
+  background:#fff;color:var(--wbg-ink);cursor:pointer}
+.tab:hover{border-color:var(--wbg-accent)}
+.tab.on{background:var(--wbg-accent);border-color:var(--wbg-accent);color:#fff}
+
+.vtitle{margin:2px 0 4px;font-size:20px;font-weight:700}
+.vsub{margin:0 0 12px;color:#475569;font-size:14.5px}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.chip{background:#fff;border:1px solid var(--wbg-border);border-radius:999px;
+  padding:6px 15px;font-size:14px;color:var(--wbg-muted)}
+.chip b{font-size:17px;color:var(--wbg-ink);font-variant-numeric:tabular-nums;margin-right:5px}
+
+.view{display:none;padding:18px 28px}
+.view.on{display:block}
+
+.filterrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.filterrow input[type=text]{flex:1 1 320px;padding:9px 14px 9px 36px;font-size:15px;line-height:1.3;border-radius:9px;
+  border:1px solid var(--wbg-border);color:var(--wbg-ink);
+  background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><circle cx='7' cy='7' r='5' fill='none' stroke='%236b7280' stroke-width='1.6'/><path d='M11 11l4 4' stroke='%236b7280' stroke-width='1.6' stroke-linecap='round'/></svg>") no-repeat 11px center}
+.filterrow input[type=text]:focus{outline:none;border-color:var(--wbg-accent);box-shadow:0 0 0 3px rgba(14,116,144,.12)}
+.cpill{padding:9px 16px;font-size:15px;line-height:1.3;font-weight:700;border-radius:999px;border:1px solid var(--wbg-border);
+  background:#fff;color:var(--wbg-ink);cursor:pointer}
+.cpill:hover{border-color:var(--wbg-accent)}
+.cpill.on{background:var(--wbg-accent);border-color:var(--wbg-accent);color:#fff}
+.checks{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:2px 0 10px;font-size:14px}
+.checks label{display:flex;gap:5px;align-items:center;cursor:pointer}
+
+.covstrip{background:#f6f9fb;border:1px solid #e2e8f0;border-radius:8px;color:#475569;
+  font-size:14px;padding:9px 13px;margin-bottom:12px;text-align:justify}
+.covstrip b{color:#334155}
+
+.tbox{border:1px solid var(--wbg-border);border-radius:var(--radius);background:#fff;overflow:auto hidden;box-shadow:var(--shadow)}
+.tinner{min-width:max-content}
+.thead{display:flex;background:var(--wbg-surface);border-bottom:2px solid var(--wbg-border);min-height:42px;align-items:stretch}
+.thead .hc{padding:7px 8px;font-size:13px;font-weight:700;color:var(--wbg-muted);
+  line-height:1.15;cursor:pointer;display:flex;align-items:center;flex:0 0 auto}
+.thead .hc.num{justify-content:flex-end}
+.tview{height:520px;overflow-y:auto;position:relative}
+.tspacer{position:relative}
+.trow{position:absolute;left:0;right:0;height:32px;display:flex;align-items:center;
+  border-bottom:1px solid #eef1f4;cursor:pointer;background:#fff}
+.trow:nth-child(even){background:#fafbfc}
+.trow:hover{background:var(--wbg-accent-soft)}
+.trow .c{padding:0 8px;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 0 auto}
+.trow .c.num{text-align:right;font-variant-numeric:tabular-nums}
+.trow .c.formula{font-weight:700}
+.tag-enamel{color:var(--c-enamel);font-weight:700}
+.tag-dentin{color:var(--c-dentin);font-weight:700}
+.tag-implant{color:var(--c-implant);font-weight:700}
+.out{color:var(--wbg-warn)}
+.starbtn{background:none;border:0;cursor:pointer;font-size:16px;line-height:1;color:#c3ccd4;padding:0 6px}
+.starbtn:hover{color:var(--wbg-accent)}
+.starbtn.on{color:#e8a317}
+
+#modalback{display:none;position:fixed;inset:0;background:rgba(15,25,40,.45);z-index:70}
+#modalback.on{display:block}
+.modal{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:80;
+  width:min(920px,94vw);max-height:90vh;background:#fff;border:1px solid var(--wbg-border);
+  border-radius:14px;padding:18px 22px;overflow:auto;box-shadow:0 20px 60px rgba(10,25,50,.35)}
+.modal.on{display:block}
+.modalclose{position:absolute;top:12px;right:16px;border:1px solid var(--wbg-border);background:#fff;
+  border-radius:8px;padding:4px 12px;font-weight:700;cursor:pointer}
+.dhead{font-size:18px;font-weight:700;margin-bottom:10px}
+.dhead .sub{font-weight:400;color:var(--wbg-muted);font-size:14px;margin-left:10px}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:820px){.dgrid{grid-template-columns:1fr}}
+.dcol h4{margin:0 0 6px;font-size:14.5px;color:var(--wbg-accent)}
+.kv div{display:flex;justify-content:space-between;gap:14px;border-bottom:1px solid #eceff3;padding:4px 0}
+.kv span:first-child{color:var(--wbg-muted)}
+.kv span:last-child{font-variant-numeric:tabular-nums}
+.notebox{background:var(--wbg-surface);border:1px solid var(--wbg-border);border-radius:8px;
+  padding:8px 11px;font-size:13.5px;line-height:1.5;color:#475569;margin-top:8px;text-align:justify}
+.minitbl{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}
+.minitbl th{text-align:left;color:var(--wbg-muted);font-weight:700;border-bottom:1px solid var(--wbg-border);padding:5px 8px}
+.minitbl td{border-bottom:1px solid #eceff3;padding:5px 8px;font-variant-numeric:tabular-nums}
+.minitbl td.num,.minitbl th.num{text-align:right}
+
+.card{border:1px solid var(--wbg-border);border-radius:var(--radius);padding:14px 16px;background:#fff;box-shadow:var(--shadow)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:12px 0}
+.card .big{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+.card .lab{font-size:14px;color:var(--wbg-muted)}
+.card .sub{font-size:13px;color:var(--wbg-muted);margin-top:4px}
+.sgrid{display:grid;grid-template-columns:minmax(380px,1.15fr) minmax(360px,1fr);gap:16px;align-items:start}
+.sgrid>div{min-width:0;overflow-x:auto}
+@media(max-width:900px){.sgrid{grid-template-columns:1fr}}
+.go{background:var(--wbg-accent);border:1px solid var(--wbg-accent);color:#fff;font-weight:700;
+  border-radius:9px;padding:9px 16px;cursor:pointer;font-size:15px;line-height:1.3}
+.go:hover{background:var(--wbg-accent-dark)}
+.go[disabled]{opacity:.55;cursor:default}
+.btn{background:#fff;border:1px solid var(--wbg-border);color:var(--wbg-ink);font-weight:700;
+  border-radius:9px;padding:9px 16px;cursor:pointer;font-size:15px;line-height:1.3}
+.btn:hover{border-color:var(--wbg-accent)}
+input[type=text].big,input[type=number]{padding:9px 12px;border-radius:9px;border:1px solid var(--wbg-border);
+  color:var(--wbg-ink);background:#fff;font-size:15px;line-height:1.3}
+input[type=text].big{flex:1 1 320px;font-weight:700}
+/* A native <option> cannot hold markup, so a formula in a dropdown came out flat:
+   Sr2Ca4Si4P6O29. Arial Narrow has no Unicode subscript digits either, measured, so
+   writing them would ship the wrong typeface. This is a real listbox instead, and its
+   formulas carry <sub> like everywhere else on the page. */
+.pick{position:relative;display:inline-block}
+.pick>button{display:flex;align-items:center;gap:10px;min-width:190px;text-align:left;
+  color:var(--wbg-ink);background:#fff;border:1px solid var(--wbg-border);border-radius:8px;
+  padding:9px 12px;font-size:15px;line-height:1.3;cursor:pointer}
+.pick>button:hover{border-color:var(--wbg-accent)}
+.pick>button::after{content:"";margin-left:auto;width:9px;height:6px;flex:0 0 auto;
+  background:var(--wbg-ink);clip-path:polygon(0 0,100% 0,50% 100%)}
+.pick>ul{display:none;position:absolute;z-index:60;top:calc(100% + 4px);left:0;margin:0;
+  padding:4px;list-style:none;background:#fff;border:1px solid var(--wbg-border);
+  border-radius:10px;box-shadow:0 12px 32px rgba(10,25,50,.18);max-height:340px;
+  overflow-y:auto;min-width:100%;white-space:nowrap}
+.pick.open>ul{display:block}
+.pick li{padding:6px 10px;border-radius:6px;cursor:pointer;font-size:14.5px;
+  border-left:3px solid transparent}
+.pick li:hover{background:var(--wbg-surface)}
+/* the selected row used to be solid teal, which left the blue, red and green case
+   tags unreadable on top of it. It is a pale tint with a teal edge instead, so every
+   row keeps the colour that says which case it belongs to. */
+.pick li.on{background:#e9f4f7;border-left-color:var(--wbg-accent);font-weight:700}
+.pick>button>.lab{white-space:nowrap}
+select{color:var(--wbg-ink);background:#fff;border:1px solid var(--wbg-border);border-radius:8px;
+  padding:9px 12px;font-size:15px;line-height:1.3;cursor:pointer}
+select:hover{border-color:var(--wbg-accent)}
+.field{display:flex;align-items:center;gap:7px;font-size:14.5px;color:var(--wbg-muted)}
+.err{color:var(--wbg-err);font-weight:700}
+.muted{color:var(--wbg-muted)}
+.prose{font-size:15px;line-height:1.62;text-align:justify}
+.prose p,.prose li{text-align:justify}
+.prose h3{font-size:17px;color:var(--wbg-accent);margin:22px 0 6px}
+.prose ol{margin:4px 0 10px 22px;padding:0}
+.prose li{margin-bottom:4px}
+.prose .katex-display{margin:8px 0 12px;text-align:center}
+.prose code{font-family:ui-monospace,Menlo,Consolas,monospace!important;font-size:13px;background:var(--wbg-surface);padding:1px 5px;border-radius:4px}
+.prose p{margin:0 0 10px}
+.footnote{font-size:13.5px;color:var(--wbg-muted);margin-top:16px;text-align:justify}
+#loading{padding:18px 28px;color:var(--wbg-muted);font-size:14px}
+
+.ebars{margin:10px 0}
+.ehcap{font-size:12px;color:#64748b;margin:0 0 6px}
+.ehrow{display:flex;align-items:center;gap:8px;margin:5px 0}
+.ehlab{flex:0 0 78px;text-align:right;font-size:12px;color:#475569}
+.ehtrack{flex:1;min-width:60px;height:14px;background:#eef2f6;border-radius:7px;overflow:hidden}
+.ehfill{display:block;height:100%;width:0;background:var(--wbg-accent);border-radius:7px;transition:width .8s ease-out}
+.ehval{flex:0 0 64px;font-size:12px;color:#0f172a;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.ehfill{transition:none}}
+
+.acard{max-width:600px;margin:26px auto}
+.acard h3{margin:0 0 6px;font-size:19px}
+.acard h4{margin:16px 0 6px;font-size:15px;color:var(--wbg-accent)}
+.acard p{margin:0 0 12px}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;max-width:300px;margin:0 auto;
+  background:#fff;color:var(--wbg-ink);border:1px solid var(--wbg-border)}
+.gbtn:hover{border-color:var(--wbg-accent);background:#fff}
+.or{display:flex;align-items:center;gap:12px;color:var(--wbg-muted);margin:14px 0;font-size:13.5px}
+.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--wbg-border)}
+#asaved .minitbl{margin-bottom:8px}
+
+#foot{border-top:1px solid var(--wbg-border);margin-top:26px;padding:14px 28px 20px;
+  color:var(--wbg-muted);font-size:13.5px;display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+#foot .stamp{margin-left:auto;font-variant-numeric:tabular-nums}
+
+.tw-caret{display:inline-block;width:8px;height:1.05em;background:var(--wbg-accent);vertical-align:-0.12em;margin-left:1px;animation:twblink 1s steps(1) infinite}
+@keyframes twblink{50%{opacity:0}}
+@keyframes gatefloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.rise{animation:rise .45s ease-out both;animation-delay:var(--d,0s)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){.rise{animation:none}}
+@media (prefers-reduced-motion:reduce){.tw-caret{display:none}.gate-mark{animation:none}}
+
+.gate{display:grid;grid-template-columns:1.15fr .85fr;max-width:1020px;margin:26px auto;
+  border:1px solid var(--wbg-border);border-radius:16px;overflow:hidden;background:#fff;box-shadow:var(--shadow)}
+.gate-left{padding:30px 30px 24px;text-align:center}
+.gate-mark{width:64px;height:64px;animation:gatefloat 3.2s ease-in-out infinite}
+.gate-left h2{margin:10px 0 2px;font-size:30px}
+.gate-sub{margin:0 0 14px;font-size:16px;font-weight:700}
+.gate-mail{display:flex;gap:10px;margin:0 0 4px}
+#aemail{flex:1 1 auto;min-width:0;padding:9px 12px;border-radius:9px;border:1px solid var(--wbg-border);
+  color:var(--wbg-ink);background:#fff;font-size:15px;line-height:1.3}
+.gate-credit{margin:16px 0 0;font-size:13.5px;color:var(--wbg-muted)}
+#amsg{text-align:center}
+.gate-live{margin:12px 0 0;font-size:13.5px;color:var(--wbg-muted);text-align:center}
+.gate-live b{color:var(--wbg-ink);font-variant-numeric:tabular-nums}
+.gate-right{background:linear-gradient(160deg,#e3f1f6 0%,#cfe6ef 55%,#bcdde9 100%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:30px 24px;text-align:center}
+.gate-big{width:150px;height:150px}
+.gate-tag{margin:16px 0 4px;font-size:17px;font-weight:700;color:#0a4d61}
+.gate-cap{margin:0;font-size:14.5px;color:#0a4d61}
+@media(max-width:900px){.gate{grid-template-columns:1fr}.gate-right{padding:24px}.gate-mail{flex-direction:column}}
+
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1a1e2e;
+  color:#fff;padding:9px 20px;border-radius:999px;font-size:14.5px;opacity:0;
+  pointer-events:none;transition:opacity .25s;z-index:100;white-space:nowrap}
+#toast.on{opacity:1}
+
+.skel{color:transparent!important;background:linear-gradient(90deg,#eef1f4,#dde5ec,#eef1f4);
+  background-size:200% 100%;animation:skmove 1.2s linear infinite;border-radius:6px}
+@keyframes skmove{to{background-position:-200% 0}}
+
+@media(max-width:900px){
+  #titlebar h1{font-size:21px}
+  #titlebar{padding:12px 16px 10px}
+  #tabbar{padding:8px 16px 12px;gap:16px}
+  .view{padding:14px 16px}
+  .tview{height:420px}
+  input[type=number]{width:80px}
+}
+
+</style>
+</head>
+<body>
+
+<div id="attr">
+  <span class="who">Jwearia Hoque Nowrin</span> · Dental Department, Chittagong Medical College Hospital, Chittagong, Bangladesh · <span class="who">Saifuddin Zafar</span> · Department of Mechanical Engineering, Bangladesh University of Engineering and Technology (BUET), Dhaka, Bangladesh · <span class="who">Md Habibur Rahman</span> · School of Materials Engineering, Purdue University, West Lafayette, Indiana, USA · <a href="mailto:imd.habiburrahman@gmail.com">imd.habiburrahman@gmail.com</a> · <a href="https://msehabibur.github.io">msehabibur.github.io</a> · If you use this library, please cite the associated paper.
+</div>
+
+<div id="titlebar">
+  <img class="mark" src="bioceramics_icon.svg" alt="">
+  <h1>Bioceramics — Inverse Design Library</h1>
+  <span class="stats" id="topstats">loading…</span>
+</div>
+
+<div id="tabbar">
+  <div class="tabgroup">
+    <div class="glabel">Browse the data</div>
+    <div class="pills">
+      <button class="tab on" data-v="candidates">Design Candidates</button>
+      <button class="tab" data-v="database">Database Compounds</button>
+      <button class="tab" data-v="structures">Structures &amp; MLIP</button>
+    </div>
+  </div>
+  <div class="tabgroup">
+    <div class="glabel">Predict</div>
+    <div class="pills">
+      <button class="tab" data-v="predict">Property Predictor</button>
+      <button class="tab" data-v="design">Inverse Design</button>
+    </div>
+  </div>
+  <div class="tabgroup">
+    <div class="glabel">About</div>
+    <div class="pills">
+      <button class="tab" data-v="methods">Methods &amp; Data</button>
+      <button class="tab" data-v="account">Account</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================ DESIGN CANDIDATES -->
+<div class="view on" id="view-candidates">
+  <h2 class="vtitle">Design a dental ceramic from its properties</h2>
+<p class="vsub">This page holds shortlisted candidates, a predictor for any oxide formula, and a ranking of the whole enumerated space against a modulus and density target. The models are the paper's fitted objects. Everything runs in the browser.</p>
+  <div class="chips">
+    <span class="chip"><b id="chip-cand">…</b>designed candidates</span>
+    <span class="chip"><b id="chip-train">…</b>training compounds</span>
+    <span class="chip"><b id="chip-enum">…</b>enumerated compositions</span>
+  </div>
+  <div class="filterrow">
+    <button class="btn" data-goto="predict">Predict a formula</button>
+    <button class="btn" data-goto="design">Rank against a target</button>
+    <button class="btn" data-goto="methods">How it works</button>
+    <input type="text" id="csearch" placeholder="Search a formula or an element, for example SrCaSiP2O9 or La">
+    <button class="cpill on" data-case="all">All 45</button>
+    <button class="cpill" data-case="enamel">Enamel</button>
+    <button class="cpill" data-case="dentin">Dentin</button>
+    <button class="cpill" data-case="implant">Implant interface</button>
+  </div>
+  <div class="covstrip" id="ccov"></div>
+  <div class="tbox"><div class="tinner">
+    <div class="thead" id="cthead"></div>
+    <div class="tview" id="ctview"><div class="tspacer" id="ctspacer"></div></div>
+  </div></div>
+  <div class="footnote">
+    The objective value is the weighted relative distance to the modulus and density targets.
+    Hardness is reported for reference. The interval is the 90 percent interval set by the pooled out-of-fold residuals
+    with folds grouped by chemical system, which is the configuration the search itself
+    runs in. The applicability-domain distance is the mean distance to the
+    five nearest training compositions. The threshold is the 99th percentile of that distance
+    inside the training pool. These compositions have no close relative in the training data;
+    the <a href="#v=methods&go=ad-limits">applicability-domain step</a> lists the gaps.
+  </div>
+</div>
+
+<!-- =========================================== DATABASE COMPOUNDS -->
+<div class="view" id="view-database">
+  <div class="filterrow">
+    <input type="text" id="dsearch" placeholder="Search a formula or a Materials Project identifier">
+    <button class="cpill on" data-pool="enamel_implant">Enamel and implant pool</button>
+    <button class="cpill" data-pool="dentin">Dentin pool</button>
+    <label class="field"><input type="checkbox" id="dstable"> stable entries only</label>
+  </div>
+  <div class="covstrip" id="dcov"></div>
+  <div class="tbox"><div class="tinner">
+    <div class="thead" id="dthead"></div>
+    <div class="tview" id="dtview"><div class="tspacer" id="dtspacer"></div></div>
+  </div></div>
+  <div class="footnote">
+    The models were trained on these compounds. They are oxygen-bearing entries of the Materials
+    Project with elastic and crystallographic data. Young's modulus is derived from the database
+    Voigt-Reuss-Hill bulk and shear moduli. The dentin pool is the element-filtered subset.
+  </div>
+</div>
+
+<!-- ============================================ PROPERTY PREDICTOR -->
+<div class="view" id="view-predict">
+  <div class="filterrow">
+    <input type="text" class="big" id="pformula" placeholder="Type a formula, for example Ca3(PO4)2, SrCaSiP2O9 or K5Na2Ca(PO4)3" value="Ca3(PO4)2">
+    <span class="field">model pool
+      <select id="ppool">
+        <option value="enamel_implant">enamel and implant</option>
+        <option value="dentin">dentin</option>
+      </select>
+    </span>
+    <button class="go" id="pgo">Predict</button>
+    <button class="btn" id="pcopy">Copy result</button>
+    <button class="btn" id="plink">Copy link</button>
+  </div>
+  <div class="chips" id="pexamples"></div>
+  <div id="pmsg" class="covstrip"></div>
+  <div class="cards" id="pcards"></div>
+  <div class="dgrid" id="pdetail" style="display:none">
+    <div class="dcol">
+      <h4>How the prediction is made</h4>
+      <div class="kv" id="pchain"></div>
+      <div class="notebox" id="pnote"></div>
+    </div>
+    <div class="dcol">
+      <h4>Nearest training compositions</h4>
+      <table class="minitbl" id="pnn"></table>
+      <div class="notebox" id="pdom"></div>
+    </div>
+  </div>
+  <div class="footnote">
+    The formula becomes the paper's 142 composition descriptors. Volume per atom is predicted
+    first. Density follows from the volume and the formula mass. Those two join the descriptors
+    for the modulus and hardness models. The models are the paper's fitted objects. The JavaScript
+    is checked against the Python pipeline on 1,372 compositions before publishing. Formulas stay
+    in the browser.
+  </div>
+</div>
+
+<!-- ================================================ INVERSE DESIGN -->
+<div class="view" id="view-design">
+  <div class="filterrow">
+    <span class="field">Young's modulus <input type="number" id="tE" value="85" step="1"> GPa</span>
+    <span class="field">density <input type="number" id="trho" value="3.0" step="0.1"> g/cm³</span>
+    <span class="field">weight on modulus <input type="number" id="wE" value="0.5" step="0.1" min="0" max="1"></span>
+    <span class="field">weight on density <input type="number" id="wrho" value="0.5" step="0.1" min="0" max="1"></span>
+    <span class="field">search space
+      <select id="dspace">
+        <option value="enamel">enamel decoder, 237,061 compositions</option>
+        <option value="dentin">dentin decoder, 17,798 compositions</option>
+      </select>
+    </span>
+    <button class="cpill" data-t="enamel" title="85 GPa, 3.0 g/cm³">Enamel</button>
+    <button class="cpill" data-t="dentin" title="20 GPa, 2.1 g/cm³">Dentin</button>
+    <button class="cpill" data-t="implant" title="110 GPa, 4.4 g/cm³">Implant</button>
+    <button class="go" id="dgo">Rank</button>
+    <button class="btn" id="dcsv">Download CSV</button>
+    <button class="btn" id="dlink">Copy link</button>
+  </div>
+  <div class="covstrip" id="rcov">Set a target and press Rank. The whole enumerated composition
+    space is scored against your target with the same objective the genetic algorithm minimises.</div>
+  <div class="tbox"><div class="tinner">
+    <div class="thead" id="rthead"></div>
+    <div class="tview" id="rtview"><div class="tspacer" id="rtspacer"></div></div>
+  </div></div>
+  <div class="footnote">
+    The objective is the weighted sum of the relative distances to the two targets,
+    w<sub>E</sub>|E − E<sub>target</sub>|/E<sub>target</sub> +
+    w<sub>ρ</sub>|ρ − ρ<sub>target</sub>|/ρ<sub>target</sub>. The compositions and their predicted
+    properties are the exhaustive enumeration of everything the decoder can emit, so the ranking
+    is exact over that set. A low objective value is a model statement. Read it with the
+    prediction interval on the Methods page.
+  </div>
+</div>
+
+<!-- ========================================= STRUCTURES AND MLIP -->
+<div class="view" id="view-structures">
+  <div class="filterrow">
+    <span class="field">candidate <span class="pick" id="scand"></span></span>
+    <span class="field">trial structure <span class="pick" id="sseed"></span></span>
+    <span class="field" id="sgeom"></span>
+  </div>
+  <div class="covstrip" id="scov"></div>
+  <div class="sgrid">
+    <div class="card" style="padding:0;overflow:hidden">
+      <iframe id="sview" title="crystal structure viewer" style="width:100%;height:520px;border:0;display:block"></iframe>
+    </div>
+    <div>
+      <div class="notebox" id="snote" style="margin:0 0 10px"></div>
+      <div id="sbars" class="ebars"></div>
+      <table class="minitbl" id="stab"></table>
+    </div>
+  </div>
+  <div class="footnote">
+    Eight trial structures were generated for each composition with PyXtal in space groups
+    compatible with the formula, then relaxed with five machine-learning interatomic potentials.
+    The energy above the hull is measured against the competing phases of the candidate's own
+    chemical system, relaxed with the same potential. Energies from different potentials stay
+    separate. Some relaxations that returned an energy stopped before the force criterion, and
+    the converged fraction is low for every potential. These energies order the candidates. The
+    structures are unrelaxed-cell PyXtal guesses refined by the potentials.
+  </div>
+</div>
+
+<!-- =============================================== METHODS & DATA -->
+<div class="view" id="view-methods">
+<div class="prose" id="methods">
+
+<h3>Step 1 — Training data</h3>
+<p>The training pool is 1,721 oxygen-bearing compounds from the Materials Project that carry both elastic and crystallographic data. Young's modulus is not stored there; it is derived from the Voigt-Reuss-Hill bulk modulus \(K\) and shear modulus \(G\) of each entry,</p>
+<div class="eq">\[ E=\frac{9KG}{3K+G}. \]</div>
+<p>Hardness labels come from the Chen model applied to the same two moduli, with Pugh's ratio \(k = G/K\),</p>
+<div class="eq">\[ H = 2\,(k^{2}G)^{0.585}-3, \]</div>
+<p>and only entries with a positive \(H\) are kept, which leaves 1,553. Because \(E\) and \(H\) are both computed from \(K\) and \(G\), they are not independent targets. The dentin models are trained on the 531-entry subset whose elements all belong to {O, H, Li, Na, K, Mg, Ca, Sr, Ba, B, Al, Si, P, F, Ti, Zr, Y, La, Ce, Hf, Zn, Cu, Fe, Mn}. The labels are calculated elastic responses of ideal crystals, without the processing effects present in dental specimens.</p>
+
+<h3>Step 2 — From a formula to 142 numbers</h3>
+<p>A composition with elements \(i\), atomic fractions \(f_i\) and elemental property values \(p_i\) is described by three matminer featurizers, exactly as the paper's <code>features.py</code> builds them.</p>
+<p><b>Elemental-property statistics (132 values).</b> Twenty-two Magpie properties (atomic number, Mendeleev number, atomic weight, melting temperature, column, row, covalent radius, electronegativity, the s, p, d, f and total valence and unfilled counts, ground-state volume per atom, band gap and magnetic moment, and space-group number) are each summarised by six statistics:</p>
+<div class="eq">\[ \min_i p_i,\qquad \max_i p_i,\qquad \max_i p_i-\min_i p_i,\qquad \bar p=\sum_i f_i\,p_i,\qquad \sum_i f_i\,|p_i-\bar p|,\qquad \operatorname{mode}=p_{\arg\max_i f_i}. \]</div>
+<p>The mode is the property of the most abundant element; on a tie the smaller value is taken.</p>
+<p><b>Stoichiometric norms (6 values).</b> The \(L^{p}\) norms of the fraction vector for \(p\in\{2,3,5,7,10\}\), plus the number of elements as the 0-norm:</p>
+<div class="eq">\[ \lVert f\rVert_{p}=\Bigl(\sum_i f_i^{\,p}\Bigr)^{1/p},\qquad \lVert f\rVert_{0}=\#\{i\}. \]</div>
+<p><b>Valence-orbital fractions (4 values).</b> The composition-weighted electron count in each shell divided by the weighted total,</p>
+<div class="eq">\[ \phi_{\ell}=\frac{\sum_i f_i\,N_{\ell,i}}{\sum_i f_i\,N_{\mathrm{val},i}},\qquad \ell\in\{s,p,d,f\}. \]</div>
+<p>The modulus and hardness models take these 142 values plus density and volume per atom, 144 inputs; the volume model takes the 142 alone.</p>
+
+<h3>Step 3 — The regressors</h3>
+<p>For each target two scikit-learn regressors were trained, a random forest of 300 trees and a histogram gradient-boosting model, and the one with the higher five-fold cross-validated \(R^{2}\) was kept, then fitted on the whole pool. Young's modulus is modelled as \(\log_{10}E\) and transformed back before any error or objective is computed; hardness and volume are modelled directly. The chosen models are: modulus, gradient boosting (both pools); hardness, random forest (both pools); volume per atom, gradient boosting for the enamel and implant pool and random forest for the dentin pool. The tree ensembles that run on this page are those exact fitted objects, node for node.</p>
+
+<h3>Step 4 — The prediction chain</h3>
+<p>A new composition has no known structure, so its structural inputs are predicted before its properties. With \(\mathbf{x}\) the 142 descriptors and \(\bar m\) the mean atomic mass of the formula in atomic mass units,</p>
+<div class="eq">\[ v=f_{\mathrm{vol}}(\mathbf{x}),\qquad \rho=1.66054\,\frac{\bar m}{v},\qquad E=10^{\,f_{E}(\mathbf{x},\rho,v)},\qquad H=f_{H}(\mathbf{x},\rho,v), \]</div>
+<p>where \(v\) is in Å³ per atom, \(\rho\) in g/cm³ and 1.66054 converts amu/Å³ to g/cm³. The property predictor on this page runs these four lines in this order.</p>
+
+<h3>Step 5 — Validation</h3>
+<p>Three fold assignments were compared: random, grouped by reduced formula so that polymorphs never straddle a split, and grouped by chemical system so that no element set appears on both sides. In the design-time protocol the volume model is fitted inside each training fold and the held-out density and volume are predicted, as they are for a new composition. Those are the numbers below.</p>
+<div id="calib-table"></div>
+<p>With database structural inputs the grouped modulus \(R^{2}\) is 0.791 and the error 27.2 GPa; replacing them with predicted inputs costs more accuracy (0.197 in \(R^{2}\)) than moving from random to grouped folds does (0.021 with database inputs, 0.019 with predicted inputs). In every fold the three models are fitted on the training part only. The hardness error is as large as a typical hardness value, which is why hardness carries no weight anywhere.</p>
+
+<h3>Step 6 — Prediction intervals</h3>
+<p>Out-of-fold residuals from the chained, chemical-system-grouped protocol are pooled and their 90th percentile \(q\) is taken on the \(\log_{10}\) scale for modulus and on the linear scale for hardness. For a prediction \(E\),</p>
+<div class="eq">\[ E_{\mathrm{lo}}=E\cdot10^{-q},\qquad E_{\mathrm{hi}}=E\cdot10^{+q}, \]</div>
+<p>which with \(q=0.3181\) for the full pool multiplies by 0.481 and 2.08, and with \(q=0.3291\) for the dentin pool by 0.469 and 2.13. The hardness interval is \(H\pm6.10\) GPa and \(H\pm7.73\) GPa respectively. In a nested test, \(q\) is set by an inner grouped cross-validation on the outer-training part only and coverage is counted on the outer held-out entries: the intervals cover 1,557 of 1,721 entries (0.905) and 476 of 531 (0.896) against the nominal 0.90. Below 40 GPa they cover 151 of 207 full-pool entries and 8 of 17 dentin entries, so coverage near the dentin target is lower than the overall figure. This is a pooled residual quantile without a separate calibration set, so it differs from a split-conformal interval, and no finite-sample guarantee is claimed for it.</p>
+
+<h3>Step 7 — Applicability domain</h3>
+<p>Each of the 142 descriptors is standardised with the training pool's mean and standard deviation, \(z_j=(x_j-\mu_j)/\sigma_j\). The distance of a composition to the pool is the mean Euclidean distance to its five nearest training compositions in that space, and the threshold is the 99th percentile of the same quantity measured inside the pool with each entry's own point excluded: 12.87 for the full pool and 14.83 for the dentin pool. A composition above the threshold is an extrapolation, and its interval understates the uncertainty.</p>
+<p id="ad-limits">The training chemistry has gaps that the distance does not show. No training compound contains all the elements of any of the 45 candidates. In the enamel and implant pool of 1,721 compounds, no compound combines silicon and phosphorus, no compound combines strontium with lanthanum or cerium, and LaPO<sub>4</sub> is the only lanthanum phosphate. In the dentin pool of 531 compounds, no compound combines potassium or sodium with calcium. The distance compares averaged element descriptors, so all 45 candidates read as in domain while lying outside the chemical families in training. Their predictions are extrapolations.</p>
+
+<h3>Step 8 — The genetic algorithm</h3>
+<p>The search is pymoo's single-objective GA with a population of 60, 25 generations, duplicate elimination, and five independent seeds (42, 1, 7, 13, 21). A genome is a vector of relative amounts, one per cation: Zr, Ti, Si, Al, Ca, Mg, Sr, Y, Ce, La and P for the enamel and implant cases, and Ca, P, Si, Mg, Na, Sr, K and Al for dentin, where every candidate must also contain Ca together with P or Si. The decoder turns a genome into a weighable oxide in five steps:</p>
+<ol>
+<li>keep the four most abundant cations, dropping any below 0.10 of the largest;</li>
+<li>divide by the least-abundant kept amount and round to integers \(n_i\) between 1 and 6;</li>
+<li>add oxygen by charge balance with the fixed oxidation states \(q_i\) (Zr, Ti, Si, Ce +4; P +5; Al, Y, La +3; Ca, Mg, Sr +2; Na, K +1),
+<div class="eq">\[ n_{\mathrm{O}}=\tfrac12\sum_i n_i\,q_i, \]</div>
+doubling every count first if that sum is odd, which is how a single count can exceed 6;</li>
+<li>reduce the formula to lowest terms;</li>
+<li>run the chain of step 4 and score it.</li>
+</ol>
+<p>The objective that the algorithm minimises is the weighted relative distance to the modulus and density targets,</p>
+<div class="eq">\[ f=w_{E}\,\frac{|E-E^{\star}|}{E^{\star}}+w_{\rho}\,\frac{|\rho-\rho^{\star}|}{\rho^{\star}},\qquad w_{E}=0.588,\quad w_{\rho}=0.412, \]</div>
+<p>with hardness at zero weight in every case. The targets are 85 GPa and 3.0 g/cm³ for enamel, 20 GPa and 2.1 g/cm³ for dentin, and 110 GPa and 4.4 g/cm³ for the Ti-6Al-4V implant-interface reference. Every composition evaluated across the five seeds is harvested, the best objective per distinct reduced formula is kept, and the 15 lowest form each case's shortlist. The weights are fixed choices; their effect is examined by a weight sweep from 0 to 1 and by an NSGA-II multi-objective run whose Pareto front is reported in the paper.</p>
+
+<h3>Step 9 — Exhaustive enumeration</h3>
+<p>Because the decoder can emit only a finite set of formulas, that set can be listed outright: 237,061 compositions for the eleven-cation decoder and 17,798 for the dentin decoder. Scoring all of them with the same chain and objective is an exact re-ranking, and it is what the Inverse Design panel does with the targets and weights you type. It shows, for instance, that LaSi₃(PO₄)₅ at 87.5 GPa sits closer to the enamel target than any genetic-algorithm candidate, and that the lowest modulus reachable for dentin is 39.6 GPa, with an interval that still contains 20 GPa.</p>
+
+<h3>Step 10 — Structures and force fields</h3>
+<p>The composition search fixes no crystal structure, so for each of the 45 candidates eight trial structures were generated with PyXtal in space groups compatible with the formula, and atomic positions and cell parameters were relaxed with five pretrained machine-learning interatomic potentials: CHGNet v0.3.0, M3GNet (M3GNet-PES-MatPES-PBE-2025.2 at Hugging Face revision 8414b23), MACE-MP medium MPA-0, MatterSim v1.0.0-5M and SevenNet (7net-omni-i12 with its mpa head). Relaxations used the FIRE optimiser with a force criterion of 0.05 eV/Å and a limit of 250 steps on GPU runs and 400 on CPU runs. For each potential a separate convex hull was built from its own energies of the 253 Materials Project hull-vertex structures across the 20 chemical systems involved, and the lowest-energy trial of a candidate was compared with the hull of the same potential; energies from different potentials are never mixed. The energy above the hull is</p>
+<div class="eq">\[ E_{\mathrm{hull}}=E_{\mathrm{cand}}(\mathbf{c})-E_{\mathrm{hull}}(\mathbf{c}), \]</div>
+<p>per atom at the candidate's composition \(\mathbf{c}\), the consensus is the median across the retained potentials, failed candidate-potential runs are omitted, and GRACE was dropped after unphysical outputs. The fraction of trials that reached the force criterion is 116 of 360 at best and 40 of 332 at worst, so these energies order the candidates but do not establish stability. The Structures panel shows every relaxed trial cell with its potential-by-potential numbers.</p>
+
+<h3>Step 11 — Mixture moduli</h3>
+<p>The decomposition a hull returns is a set of competing phases with atom-fraction coefficients. Converting them to volume fractions \(\phi_i\) with each phase's database volume per atom, and using each phase's database modulus \(E_i\), gives the Voigt, Reuss and Hill bounds on the modulus of that phase mixture,</p>
+<div class="eq">\[ E_{V}=\sum_i\phi_i\,E_i,\qquad \frac{1}{E_{R}}=\sum_i\frac{\phi_i}{E_i},\qquad E_{H}=\tfrac12\,(E_{V}+E_{R}), \]</div>
+<p>which the paper reports for every candidate. For dentin the Hill estimates run from 54.4 to 65.0 GPa and stay above the 20 GPa target.</p>
+
+<h3>Step 12 — What this page runs</h3>
+<p>Steps 2, 4 and 7 execute in your browser in <code>engine.js</code>, a line-for-line port of the Python; steps 8 to 11 are precomputed and served as tables. Before the page can be published, <code>build_site.py</code> runs the JavaScript against the Python pipeline on 1,372 compositions and refuses to build unless every descriptor is bit-identical and every prediction agrees to better than one part in a million. The two details that matter if you read the code: scikit-learn casts a sample to float32 before walking a forest, so the forests compare at that precision while the boosting models keep float64; and the applicability-domain thresholds the exporter recomputes come out at 12.87 and 14.83, the values in the paper. Code and data: <a href="https://github.com/material-hub/bioceramics">material-hub/bioceramics</a> and <a href="https://github.com/msehabibur/inverse_design_bioceramic">msehabibur/inverse_design_bioceramic</a>.</p>
+
+<h3>Citation</h3>
+<p id="citetext">Nowrin, J. H., Zafar, S., and Rahman, M. H., <i>Inverse design of bioceramics by machine learning</i>, ACS Applied Bio Materials, under review. Please cite the paper if you use these models.</p>
+<p><button class="btn" id="citebtn">Copy citation</button></p>
+</div>
+
+</div>
+
+<!-- ================================================== ACCOUNT -->
+<div class="view" id="view-account">
+  <div class="gate" id="aout">
+    <div class="gate-left">
+      <img class="gate-mark" src="bioceramics_icon.svg" alt="">
+      <h2>Bioceramics</h2>
+      <p class="gate-sub">The Dental Ceramic Design Library</p>
+            <button class="go gbtn" id="abtn-google"><svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.8-.1-1.5-.2-2.2H9v4.1h4.8c-.2 1.1-.9 2.1-1.8 2.7v2.3h2.9c1.7-1.6 2.7-3.9 2.7-6.9z"/><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.3c-.8.6-1.9.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H1v2.4C2.5 15.9 5.5 18 9 18z"/><path fill="#FBBC05" d="M3.9 10.6c-.2-.6-.3-1.2-.3-1.9s.1-1.3.3-1.9V4.4H1C.4 5.8 0 7.3 0 8.7s.4 2.9 1 4.3l2.9-2.4z"/><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.4 1.4L15 2.4C13.5.9 11.4 0 9 0 5.5 0 2.5 2.1 1 5l2.9 2.4c.7-2.2 2.7-3.8 5.1-3.8z"/></svg>Sign in with Google</button>
+      <div class="or"><span>or use any email</span></div>
+      <div class="gate-mail">
+        <input type="text" id="aemail" placeholder="you@university.edu" autocomplete="email">
+        <button class="go" id="abtn-link">Send sign-in link</button>
+      </div>
+      <div class="notebox" id="amsg">A sign-in link arrives by email and signs in this browser when opened.</div>
+      <div class="gate-live" id="blive">community so far · <b id="blive-u">0</b> researchers · <b id="blive-v">0</b> visits</div>
+      <p class="gate-credit">Md Habibur Rahman · School of Materials Engineering, Purdue University · <a href="mailto:imd.habiburrahman@gmail.com">imd.habiburrahman@gmail.com</a></p>
+    </div>
+    <div class="gate-right">
+      <img class="gate-big" src="bioceramics_icon.svg" alt="">
+      <p class="gate-tag">Inverse design of dental ceramics</p>
+      <p class="gate-cap">Composition in, properties out</p>
+    </div>
+  </div>
+  <div class="card acard" id="ain" style="display:none">
+    <h3 id="aname">Signed in</h3>
+    <p class="muted" id="amail"></p>
+    <h4>Saved designs</h4>
+    <div id="asaved"></div>
+    <p><button class="btn" id="abtn-out">Sign out</button></p>
+  </div>
+</div>
+
+
+<div id="foot"><span>Bioceramics — Inverse Design Library · Nowrin, Zafar, Rahman</span><span><a href="https://github.com/msehabibur/inverse_design_bioceramic">Paper code and data</a></span><span class="stamp">build <span id="buildstamp">…</span></span></div>
+
+<div id="toast"></div>
+<div id="modalback" onclick="closeModal()"></div>
+<div class="modal" id="detail"><button class="modalclose" onclick="closeModal()">✕ close</button>
+  <div id="dbody"></div>
+</div>
+
+<script>
+/* GitHub Pages serves index.html with max-age=600, so a tab that loaded an older build
+   keeps its HTML while it fetches the newer app.js beside it, and the two disagree: the
+   listboxes came out as bare lists because their stylesheet was not in the old HTML.
+   The page carries its own build stamp, checks it against version.json, and reloads
+   itself once through a fresh URL when it is behind. */
+window.__BUILD__ = "20261105-192739";
+(function () {
+  try {
+    fetch("version.json", { cache: "no-store" }).then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.build || d.build === window.__BUILD__) return;
+        if (sessionStorage.getItem("bio-build") === d.build) return;   // never loop
+        sessionStorage.setItem("bio-build", d.build);
+        location.replace(location.pathname + "?v=" + encodeURIComponent(d.build));
+      }).catch(function () {});
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/contrib/auto-render.min.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore-compat.js"></script>
+<script>window.__FIREBASE__ = {"apiKey":"AIzaSyBTOc90s0mhXvBozIVihOrc2UwkVnqDh9E","authDomain":"bioceramics-library.firebaseapp.com","projectId":"bioceramics-library","storageBucket":"bioceramics-library.firebasestorage.app","messagingSenderId":"1074385990225","appId":"1:1074385990225:web:561fe18b5e2ecb383e7e70"};</script>
+<script src="engine.js?v=20261105-192739"></script>
+<script src="app.js?v=20261105-192739"></script>
+</body>
+</html>
