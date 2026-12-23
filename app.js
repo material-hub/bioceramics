@@ -810,7 +810,7 @@
     if (!bioKey) { if (authUser) startData(); return; }
     if (!ctab) return;   // the start sequence has not built the tables yet
     if (v === "database") ensureTraining(drawDatabase);
-    else if (v === "design") ensureEnumeration();
+    else if (v === "design") ensureEnumeration(lastRank ? null : rankIfOpen);
     else if (v === "structures") ensureStructures(drawStructures);
   }
 
@@ -849,10 +849,18 @@
   function applyPreset(name) {
     var p = PRESETS[name]; if (!p) return;
     $("tE").value = p.tE; $("trho").value = p.trho; $("dspace").value = p.space;
+    markPreset(name);
+    writeHash("design");
+    rankSoon();
+  }
+  function markPreset(name) {
     document.querySelectorAll("[data-t]").forEach(function (b) {
       b.classList.toggle("on", b.dataset.t === name); });
-    writeHash("design");
   }
+  // the table follows the boxes: every change ranks again after a short pause
+  var rankTimer = null;
+  function rankIfOpen() { if (currentView() === "design") runRank(); }
+  function rankSoon() { clearTimeout(rankTimer); rankTimer = setTimeout(rankIfOpen, 300); }
   // the two weights always sum to one on screen: typing one sets the other
   // (the typed box itself is left alone mid-typing so decimals can be entered;
   // runRank keeps its rescale as a backstop for odd deep-link values)
@@ -1220,6 +1228,10 @@
     $("wrho").addEventListener("input", function () { linkWeights("wrho"); });
     $("wE").addEventListener("change", settleWeights);
     $("wrho").addEventListener("change", settleWeights);
+    ["tE", "trho"].forEach(function (id) {
+      $(id).addEventListener("input", function () { markPreset(null); rankSoon(); }); });
+    ["wE", "wrho"].forEach(function (id) { $(id).addEventListener("input", rankSoon); });
+    $("dspace").addEventListener("change", function () { markPreset(null); rankSoon(); });
     $("dcsv").addEventListener("click", downloadCSV);
     $("dlink").addEventListener("click", copyLink);
     $("plink").addEventListener("click", copyLink);

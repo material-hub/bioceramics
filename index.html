@@ -418,7 +418,7 @@ select:hover{border-color:var(--wbg-accent)}
     <button class="btn" id="dcsv">Download CSV</button>
     <button class="btn" id="dlink">Copy link</button>
   </div>
-  <div class="covstrip" id="rcov">Set a target and press Rank. The whole enumerated composition
+  <div class="covstrip" id="rcov">Set a target and the table updates. The whole enumerated composition
     space is scored against your target with the same objective the genetic algorithm minimises.</div>
   <div class="tbox"><div class="tinner">
     <div class="thead" id="rthead"></div>
@@ -539,7 +539,7 @@ doubling every count first if that sum is odd, which is how a single count can e
 <p>Steps 2, 4 and 7 execute in your browser in <code>engine.js</code>, a line-for-line port of the Python; steps 8 to 11 are precomputed and served as tables. Before the page can be published, <code>build_site.py</code> runs the JavaScript against the Python pipeline on 1,372 compositions and refuses to build unless every descriptor is bit-identical and every prediction agrees to better than one part in a million. The two details that matter if you read the code: scikit-learn casts a sample to float32 before walking a forest, so the forests compare at that precision while the boosting models keep float64; and the applicability-domain thresholds the exporter recomputes come out at 12.87 and 14.83, the values in the paper. Code and data: <a href="https://github.com/material-hub/bioceramics">material-hub/bioceramics</a> and <a href="https://github.com/msehabibur/inverse_design_bioceramic">msehabibur/inverse_design_bioceramic</a>.</p>
 
 <h3>Citation</h3>
-<p id="citetext">Nowrin, J. H., Zafar, S., and Rahman, M. H., <i>Inverse design of bioceramics by machine learning</i>, ACS Applied Bio Materials, under review. Please cite the paper if you use these models.</p>
+<p id="citetext">Nowrin, J. H., Zafar, S., and Rahman, M. H., <i>Inverse Design of Bioceramics by Machine Learning</i>, ACS Applied Bio Materials (2026), <a href="https://doi.org/10.1021/acsabm.6c01340" target="_blank" rel="noopener">https://doi.org/10.1021/acsabm.6c01340</a>. Please cite the paper if you use these models.</p>
 <p><button class="btn" id="citebtn">Copy citation</button></p>
 </div>
 
@@ -592,7 +592,7 @@ doubling every count first if that sum is odd, which is how a single count can e
    listboxes came out as bare lists because their stylesheet was not in the old HTML.
    The page carries its own build stamp, checks it against version.json, and reloads
    itself once through a fresh URL when it is behind. */
-window.__BUILD__ = "20261105-192739";
+window.__BUILD__ = "20261223-055543";
 (function () {
   try {
     fetch("version.json", { cache: "no-store" }).then(function (r) { return r.json(); })
@@ -612,7 +612,7 @@ window.__BUILD__ = "20261105-192739";
 <script defer src="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore-compat.js"></script>
 <script>window.__FIREBASE__ = {"apiKey":"AIzaSyBTOc90s0mhXvBozIVihOrc2UwkVnqDh9E","authDomain":"bioceramics-library.firebaseapp.com","projectId":"bioceramics-library","storageBucket":"bioceramics-library.firebasestorage.app","messagingSenderId":"1074385990225","appId":"1:1074385990225:web:561fe18b5e2ecb383e7e70"};</script>
-<script src="engine.js?v=20261105-192739"></script>
-<script src="app.js?v=20261105-192739"></script>
+<script src="engine.js?v=20261223-055543"></script>
+<script src="app.js?v=20261223-055543"></script>
 </body>
 </html>
