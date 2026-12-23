@@ -10,7 +10,9 @@
   var loaded = {};                 // which model files are in memory
 
   function fmt(v, n) {
-    return v === null || v === undefined || !isFinite(v) ? "—" : Number(v).toFixed(n);
+    if (v === null || v === undefined || !isFinite(v)) return "—";
+    var s = Number(v).toFixed(n);
+    return /^-0\.?0*$/.test(s) ? s.slice(1) : s;   // no "-0.0"
   }
   function sub(formula) {
     return String(formula).replace(/([A-Za-z\)\]])(\d+(?:\.\d+)?)/g, "$1<sub>$2</sub>");
@@ -56,8 +58,11 @@
   /* ------------------------------------------------------------------ tabs */
   function showView(v) {
     if (!authUser && v !== "account") {
-      pendingView = v; v = "account"; toast("Sign in to view this page.");
+      pendingView = v; v = "account";
+      if (authKnown) toast("Sign in to view this page.");
     }
+    var bar = $("titlebar"), top = bar.offsetTop + bar.offsetHeight;
+    if (currentView() !== v && window.scrollY > top) window.scrollTo({ top: top, behavior: "instant" });
     if (v === "candidates" && authUser && !candPlayed) {
       candPlayed = true; setTimeout(playCandEntrance, 30);
     }
@@ -65,6 +70,9 @@
     var i, tabs = document.querySelectorAll(".tab"), views = document.querySelectorAll(".view");
     for (i = 0; i < tabs.length; i++) tabs[i].classList.toggle("on", tabs[i].dataset.v === v);
     for (i = 0; i < views.length; i++) views[i].classList.toggle("on", views[i].id === "view-" + v);
+    var on = document.querySelector(".tab.on"), tb = $("tabbar");
+    if (on && tb.scrollWidth > tb.clientWidth)
+      tb.scrollLeft += on.getBoundingClientRect().left - (tb.clientWidth - on.offsetWidth) / 2;
     writeHash(v);
     ensureForView(v);
     if (go) {
@@ -83,6 +91,8 @@
 
   /* ------------------------------------------------- a virtualised table */
   // cols: [{key, label, w, num, cls, fmt}]
+  // spare width is shared out in proportion, so the columns fill the box
+  function colStyle(c) { return "flex:" + (c.fix ? 0 : c.w) + " 0 " + c.w + "px"; }
   function Table(headId, viewId, spacerId, cols, onRow) {
     this.cols = cols; this.rows = []; this.sortKey = null; this.sortDir = 1;
     this.head = $(headId); this.view = $(viewId); this.spacer = $(spacerId);
@@ -90,7 +100,7 @@
     var self = this;
     this.head.innerHTML = cols.map(function (c, i) {
       return '<div class="hc' + (c.num ? " num" : "") + '" data-i="' + i +
-             '" style="width:' + c.w + 'px">' + c.label + "</div>";
+             '" style="' + colStyle(c) + '">' + c.label + "<i></i></div>";
     }).join("");
     this.head.addEventListener("click", function (e) {
       var h = e.target.closest(".hc"); if (!h) return;
@@ -100,6 +110,7 @@
       self.sort();
     });
     this.view.addEventListener("scroll", function () { self.draw(); });
+    window.addEventListener("resize", function () { self.draw(); });
     this.view.addEventListener("click", function (e) {
       var s = e.target.closest ? e.target.closest(".starbtn") : null;
       if (s) { toggleStar(s.dataset.kind, s.dataset.sid); return; }
@@ -114,8 +125,9 @@
   };
   Table.prototype.sort = function () {
     var k = this.sortKey, d = this.sortDir;
+    var by = (this.cols.filter(function (c) { return c.key === k; })[0] || {}).by;
     this.rows.sort(function (a, b) {
-      var x = a[k], y = b[k];
+      var x = by ? by(a) : a[k], y = by ? by(b) : b[k];
       if (x === null || x === undefined) return 1;
       if (y === null || y === undefined) return -1;
       if (typeof x === "string") return d * x.localeCompare(y);
@@ -124,7 +136,17 @@
     this.draw();
   };
   Table.prototype.draw = function () {
-    var top = this.view.scrollTop, h = this.view.clientHeight;
+    // a table filled while its page is hidden has no height yet, so assume a full box
+    var top = this.view.scrollTop, h = this.view.clientHeight || 520;
+    var hc = this.head.children, key = this.sortKey, dir = this.sortDir;
+    this.cols.forEach(function (c, i) {
+      hc[i].lastChild.textContent = c.key === key ? (dir > 0 ? " ▲" : " ▼") : ""; });
+    this.head.style.paddingRight = Math.max(0, this.view.offsetWidth - this.view.clientWidth) + "px";
+    if (!this.rows.length) {
+      this.spacer.style.height = "56px";
+      this.spacer.innerHTML = '<div class="tempty">Nothing matches. Clear the search or change the filter.</div>';
+      return;
+    }
     var a = Math.max(0, Math.floor(top / this.H) - 6);
     var b = Math.min(this.rows.length, Math.ceil((top + h) / this.H) + 6);
     var out = [], cols = this.cols;
@@ -133,7 +155,7 @@
       for (var j = 0; j < cols.length; j++) {
         var c = cols[j], v = c.fmt ? c.fmt(r) : r[c.key];
         cells += '<div class="c' + (c.num ? " num" : "") + (c.cls ? " " + c.cls(r) : "") +
-                 '" style="width:' + c.w + 'px">' + (v === null || v === undefined ? "—" : v) + "</div>";
+                 '" style="' + colStyle(c) + '">' + (v === null || v === undefined ? "—" : v) + "</div>";
       }
       out.push('<div class="trow" data-i="' + i + '" style="top:' + i * this.H + 'px">' + cells + "</div>");
     }
@@ -150,7 +172,9 @@
     $("detail").classList.add("on");
     $("modalback").classList.add("on");
   }
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeModal(); });
+  document.addEventListener("keydown", function (e) { if (e.key !== "Escape") return;
+    closeModal();
+    document.querySelectorAll(".pick.open").forEach(function (p) { p.classList.remove("open"); }); });
 
   /* --------------------------------------------------- design candidates */
   var ctab, cfilter = "all", candPlayed = false;
@@ -232,8 +256,8 @@
                   hull: r[5], stable: r[6] });
     }
     dtab.set(rows);
-    $("dcov").innerHTML = "<b>" + rows.length + "</b> of " + p.rows.length +
-      " compounds in the " + (dpool === "dentin" ? "dentin" : "enamel and implant") + " pool.";
+    $("dcov").innerHTML = "<b>" + rows.length.toLocaleString() + "</b> of " + p.rows.length.toLocaleString() +
+      " compounds in the " + (dpool === "dentin" ? "dentin" : "enamel and implant") + " pool. Click a row to run it through the predictor.";
   }
 
   /* --------------------------------------------------------- the predictor */
@@ -380,6 +404,7 @@
     rtabSpace = space;
     lastRank = { rows: top, tE: tE, trho: trho, wE: wE, wr: wr, space: space };
     writeHash("design");
+    markPreset(tE, trho, space);
     rtab.set(top);
     $("rcov").innerHTML = "Ranked <b>" + src.length.toLocaleString() + "</b> enumerated " +
       space + " compositions against " + tE + " GPa and " + trho +
@@ -387,7 +412,7 @@
       " on modulus and " + fmt(wr, 3) + " on density" +
       ". The best objective value is <b>" + fmt(top[0].obj, 4) + "</b> at " +
       sub(top[0].formula) + ", which the model puts at " + fmt(top[0].E, 1) + " GPa and " +
-      fmt(top[0].rho, 3) + " g/cm³. The 500 closest are listed.";
+      fmt(top[0].rho, 3) + " g/cm³. The 500 closest are listed. Click a row to run it through the predictor.";
   }
 
 
@@ -461,6 +486,13 @@
 
   var candPick = null, seedPick = null, seedKey = null;
 
+  // "Ca2P2O7(0.49) + SiO2(0.27)": subscripts on the formula, not on the fraction
+  function phases(s) {
+    return String(s).split(" + ").map(function (p) {
+      var m = /^(.*)\(([\d.]+)\)$/.exec(p);
+      return m ? sub(m[1]) + " (" + m[2] + ")" : sub(p);
+    }).join(" + ");
+  }
   function drawStructures() {
     if (!bioKey) { if (authUser) startData(); return; }
     if (!D.structures || !D.stability) { ensureStructures(drawStructures); return; }
@@ -501,7 +533,7 @@
       ? "Chemical system " + sb.chemsys + ". The median energy above the hull across " +
         sb.n_models + " potentials is " + fmt(sb.ehull_median, 3) + " eV/atom, spanning " +
         fmt(sb.ehull_min, 3) + " to " + fmt(sb.ehull_max, 3) +
-        ". The consensus decomposition is " + sb.consensus +
+        ". The consensus decomposition is " + phases(sb.consensus) +
         ". A positive energy above the hull means the potentials prefer that mixture of " +
         "competing phases to the candidate itself. The first column is the energy of the " +
         "selected trial relaxation; the energy above the hull, the converged count and the " +
@@ -581,9 +613,10 @@
     updateStats();
 
     ctab = new Table("cthead", "ctview", "ctspacer", [
-      { key: "_star", label: "saved", w: 62, fmt: starFmtC },
+      { key: "_star", label: "saved", w: 62, fix: true, fmt: starFmtC,
+        by: function (r) { return savedSet[starKey("c", r.case + "-" + r.rank)] ? 0 : 1; } },
       { key: "case", label: "case", w: 92, cls: function (r) { return "tag-" + r.case; } },
-      { key: "rank", label: "rank", w: 56, num: true },
+      { key: "rank", label: "rank", w: 62, fix: true, num: true },
       { key: "formula", label: "composition", w: 230, cls: function () { return "formula"; },
         fmt: function (r) { return sub(r.formula); } },
       { key: "E", label: "E (GPa)", w: 92, num: true, fmt: function (r) { return fmt(r.E, 1); } },
@@ -611,8 +644,9 @@
     ], function (r) { window.predictFormula(r.formula, dpool); });
 
     rtab = new Table("rthead", "rtview", "rtspacer", [
-      { key: "_star", label: "saved", w: 62, fmt: starFmtR },
-      { key: "rank", label: "rank", w: 60, num: true },
+      { key: "_star", label: "saved", w: 62, fix: true, fmt: starFmtR,
+        by: function (r) { return savedSet[starKey("r", (r.space || rtabSpace) + "|" + r.formula)] ? 0 : 1; } },
+      { key: "rank", label: "rank", w: 62, fix: true, num: true },
       { key: "formula", label: "composition", w: 240, cls: function () { return "formula"; },
         fmt: function (r) { return sub(r.formula); } },
       { key: "E", label: "E (GPa)", w: 96, num: true, fmt: function (r) { return fmt(r.E, 1); } },
@@ -642,6 +676,7 @@
     $("dstable").addEventListener("change", drawDatabase);
     $("pgo").addEventListener("click", runPredict);
     $("pformula").addEventListener("keydown", function (e) { if (e.key === "Enter") runPredict(); });
+    $("ppool").addEventListener("change", function () { if (lastPred) runPredict(); });
     $("dgo").addEventListener("click", runRank);
     document.querySelectorAll("#view-candidates .cpill").forEach(function (b) {
       b.addEventListener("click", function () {
@@ -661,6 +696,7 @@
     $("pmsg").textContent = "Type a formula and press Predict. The models load on first use.";
     initNewUI();
     ensureForView(currentView());
+    if (linkedFormula && currentView() === "predict") runPredict();
   }).catch(function (e) {
     document.body.insertAdjacentHTML("afterbegin",
       '<div id="loading" class="err">The site could not load its data (' + e.message + ").</div>");
@@ -738,18 +774,19 @@
       history.replaceState(null, "", location.pathname + location.search + "#" + p.join("&"));
     } catch (e) {}
   }
+  var linkedFormula = false;       // the page was opened from a predictor link
+  function fillFromHash(h) {
+    [["tE", "tE"], ["trho", "trho"], ["wE", "wE"], ["wr", "wrho"], ["space", "dspace"],
+     ["formula", "pformula"], ["pool", "ppool"]].forEach(function (p) {
+      if (h[p[0]] !== undefined) $(p[1]).value = h[p[0]]; });
+  }
   function applyDeepLink() {
     var q = null;
     try { q = new URLSearchParams(location.search); } catch (e) {}
     var h = parseHash();
     var v = (q && q.get("tab")) || h.v || "candidates";
-    if (h.tE !== undefined) $("tE").value = h.tE;
-    if (h.trho !== undefined) $("trho").value = h.trho;
-    if (h.wE !== undefined) $("wE").value = h.wE;
-    if (h.wr !== undefined) $("wrho").value = h.wr;
-    if (h.space !== undefined) $("dspace").value = h.space;
-    if (h.formula !== undefined) $("pformula").value = h.formula;
-    if (h.pool !== undefined) $("ppool").value = h.pool;
+    fillFromHash(h);
+    linkedFormula = v === "predict" && !!h.formula;
     if (h.case !== undefined) {
       var cb = document.querySelector('#view-candidates .cpill[data-case="' + h.case + '"]');
       if (cb) cb.click();
@@ -767,10 +804,10 @@
   function applyHashView() {
     var h = parseHash();
     if (!h.v || !$("view-" + h.v)) return;
-    if (h.formula !== undefined) $("pformula").value = h.formula;
-    if (h.pool !== undefined) $("ppool").value = h.pool;
+    fillFromHash(h);
     showView(h.v);
     if (h.v === "predict" && h.formula) runPredict();
+    if (h.v === "design" && h.tE) rankSoon();
   }
 
   /* ------------------------------------------------------- lazy data loading */
@@ -816,11 +853,11 @@
 
   /* ------------------------------------------------- stats, chips, footer */
   function trainCount() {
-    if (!D.training) return null;
+    if (!D.training) return (window.__COUNTS__ || {}).training || null;
     return D.training.enamel_implant.rows.length + D.training.dentin.rows.length;
   }
   function enumCount() {
-    if (!D.enumeration) return null;
+    if (!D.enumeration) return (window.__COUNTS__ || {}).enumerated || null;
     return Object.keys(D.enumeration).reduce(function (a, k) {
       return a + D.enumeration[k].rows.length; }, 0);
   }
@@ -849,13 +886,13 @@
   function applyPreset(name) {
     var p = PRESETS[name]; if (!p) return;
     $("tE").value = p.tE; $("trho").value = p.trho; $("dspace").value = p.space;
-    markPreset(name);
     writeHash("design");
     rankSoon();
   }
-  function markPreset(name) {
+  function markPreset(tE, trho, space) {
     document.querySelectorAll("[data-t]").forEach(function (b) {
-      b.classList.toggle("on", b.dataset.t === name); });
+      var p = PRESETS[b.dataset.t];
+      b.classList.toggle("on", p.tE === tE && p.trho === trho && p.space === space); });
   }
   // the table follows the boxes: every change ranks again after a short pause
   var rankTimer = null;
@@ -961,13 +998,17 @@
 
   /* ------------------------------------------------- sign-in, Kosmos-style */
   var auth = null, authUser = null, savedSet = {};
-  var pendingView = null;
+  var pendingView = null, authKnown = false;
+  // the sign-in card stays hidden until Firebase has said whether someone is signed in
+  function authSettled() { authKnown = true; document.documentElement.classList.remove("auth-wait"); }
+  setTimeout(function () { document.documentElement.classList.remove("auth-wait"); }, 5000);
   function authReady() {
     return !!(window.firebase && window.__FIREBASE__ && window.__FIREBASE__.apiKey);
   }
   function initAuth() {
     function start() {
       if (!authReady()) {
+        authSettled(); updateStats();
         var m = $("amsg");
         if (m) m.textContent = "Sign-in failed to load. The connection to Google failed. " +
           "Everything else on this page works without it.";
@@ -977,12 +1018,13 @@
         if (!window.firebase.apps.length) window.firebase.initializeApp(window.__FIREBASE__);
         auth = window.firebase.auth();
       } catch (e) {
+        authSettled(); updateStats();
         var m2 = $("amsg");
         if (m2) m2.textContent = "Sign-in failed to start. " + e.message;
         return;
       }
       auth.getRedirectResult().catch(function () {}).then(completeEmailLink);
-      auth.onAuthStateChanged(function (u) { authUser = u; paintAuth(); });
+      auth.onAuthStateChanged(function (u) { authSettled(); authUser = u; paintAuth(); });
       readBioStats();
     }
     if (document.readyState === "complete") start();
@@ -997,7 +1039,7 @@
     try { email = window.localStorage.getItem("bio-email"); } catch (e) {}
     if (!email) {
       showView("account");
-      $("amsg").textContent = "Type the same address the link was sent to and press Send link to finish signing in.";
+      $("amsg").textContent = "Type the same address the link was sent to and press Send sign-in link to finish signing in.";
       return;
     }
     auth.signInWithEmailLink(email, location.href).then(function () {
@@ -1139,7 +1181,7 @@
       $("aout").style.display = "";
       $("ain").style.display = "none";
       if ($("tabbar")) $("tabbar").style.display = "none";
-      if (D.candidates) updateStats();
+      updateStats();
       if (currentView() !== "account") showView("account");
     }
     if (ctab) ctab.draw();
@@ -1228,10 +1270,8 @@
     $("wrho").addEventListener("input", function () { linkWeights("wrho"); });
     $("wE").addEventListener("change", settleWeights);
     $("wrho").addEventListener("change", settleWeights);
-    ["tE", "trho"].forEach(function (id) {
-      $(id).addEventListener("input", function () { markPreset(null); rankSoon(); }); });
-    ["wE", "wrho"].forEach(function (id) { $(id).addEventListener("input", rankSoon); });
-    $("dspace").addEventListener("change", function () { markPreset(null); rankSoon(); });
+    ["tE", "trho", "wE", "wrho"].forEach(function (id) { $(id).addEventListener("input", rankSoon); });
+    $("dspace").addEventListener("change", rankSoon);
     $("dcsv").addEventListener("click", downloadCSV);
     $("dlink").addEventListener("click", copyLink);
     $("plink").addEventListener("click", copyLink);
@@ -1256,10 +1296,12 @@
 
 
   /* ----------------------------------------- typewriter for the methods page */
-  // Each top-level block of #methods types itself out word by word when it
-  // scrolls into view, markup intact and equations KaTeX-rendered on completion.
+  // Each top-level block of #methods types itself out word by word when it scrolls
+  // into view. A waiting block keeps its place on the page, so scrolling down reaches
+  // the text below at once, and a block that has been scrolled past is simply shown.
   // Clicking the page finishes everything instantly.
   function initTypewriter(typeset) {
+    typeset();
     var blocks = Array.prototype.slice.call(
       document.querySelectorAll("#methods > h3, #methods > p, #methods > div, #methods > ol"));
     var caret = document.createElement("span");
@@ -1272,78 +1314,83 @@
           var parts = n.nodeValue.match(/\S+\s*|\s+/g) || [];
           for (var k = 0; k < parts.length; k++) out.push({ text: parts[k] });
         } else if (n.nodeType === 1) {
-          out.push({ open: n.cloneNode(false) });
-          flatten(n.childNodes, out);
-          out.push({ close: true });
+          if (/katex/.test(n.className) || n.tagName === "TABLE" || n.tagName === "BUTTON") {
+            out.push({ whole: n.cloneNode(true) });
+          } else {
+            out.push({ open: n.cloneNode(false) });
+            flatten(n.childNodes, out);
+            out.push({ close: true });
+          }
         }
       }
       return out;
     }
-    function finish(b, st) {
-      b.innerHTML = "";
-      for (var i = 0; i < st.saved.length; i++) b.appendChild(st.saved[i]);
-      st.done = true;
-      typeset(b);
+    function show(b) {
+      var st = b._tw;
+      clearTimeout(st.timer);
+      if (st.html !== null) b.innerHTML = st.html;
+      st.html = null; st.done = true;
+      b.style.minHeight = "";
+      b.classList.remove("tw-wait");
     }
-    function play(b, st) {
+    function inView(b) {
+      var r = b.getBoundingClientRect();
+      return r.height > 0 && r.bottom > 0 && r.top < window.innerHeight;
+    }
+    function play(b) {
       busy = true;
-      b.appendChild(caret);
-      var stack = [b], ops = st.ops, i = 0;
+      var st = b._tw, ops = flatten(b.childNodes, []), stack = [b], i = 0;
+      b.style.minHeight = b.offsetHeight + "px";
+      st.html = b.innerHTML;
+      b.innerHTML = "";
+      b.classList.remove("tw-wait");
       (function tick() {
-        for (var n = 0; n < 2 && i < ops.length; n++, i++) {
+        for (var n = 0; n < 3 && i < ops.length; n++, i++) {
           var op = ops[i], top = stack[stack.length - 1];
           if (op.text !== undefined) top.appendChild(document.createTextNode(op.text));
+          else if (op.whole) top.appendChild(op.whole);
           else if (op.open) { top.appendChild(op.open); stack.push(op.open); }
           else stack.pop();
         }
-        top.appendChild(caret);
-        if (i < ops.length) { st.timer = setTimeout(tick, 16); return; }
-        if (caret.parentNode) caret.parentNode.removeChild(caret);
-        st.done = true;
-        typeset(b);
+        if (i < ops.length && inView(b)) {
+          stack[stack.length - 1].appendChild(caret);
+          st.timer = setTimeout(tick, 16);
+          return;
+        }
+        show(b);
         busy = false;
         pump();
       })();
     }
     function pump() {
-      if (busy) return;
-      while (queue.length) {
-        var job = queue.shift();
-        if (!job.st.done) { play(job.b, job.st); return; }
+      while (!busy && queue.length) {
+        var b = queue.shift();
+        if (b._tw.done) continue;
+        if (inView(b)) play(b); else show(b);
       }
     }
     blocks.forEach(function (b) {
-      var st = { ops: flatten(b.childNodes, []),
-                 saved: Array.prototype.slice.call(b.childNodes), done: false, timer: 0 };
-      b._tw = st;
-      b.innerHTML = "";
+      b._tw = { html: null, done: false, timer: 0 };
+      b.classList.add("tw-wait");
     });
     var obs = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) {
-        if (en.isIntersecting && en.target._tw && !en.target._tw.done) {
-          queue.push({ b: en.target, st: en.target._tw });
-          pump();
-        }
+        if (en.isIntersecting && !en.target._tw.done) queue.push(en.target);
       });
-    }, { rootMargin: "0px 0px -10% 0px" });
+      pump();
+    });
     blocks.forEach(function (b) { obs.observe(b); });
-    document.getElementById("methods").addEventListener("click", function () {
-      blocks.forEach(function (b) {
-        var st = b._tw;
-        if (st && !st.done) { clearTimeout(st.timer); finish(b, st); }
-      });
-      if (caret.parentNode) caret.parentNode.removeChild(caret);
-      busy = false;
-      queue = [];
+    $("methods").addEventListener("click", function () {
+      blocks.forEach(function (b) { if (!b._tw.done) show(b); });
+      busy = false; queue = [];
     });
     window.__twFinishThrough = function (el) {
       for (var i = 0; i < blocks.length; i++) {
-        var st = blocks[i]._tw;
-        if (st && !st.done) { clearTimeout(st.timer); finish(blocks[i], st); }
-        if (blocks[i] === el) break;
+        if (!blocks[i]._tw.done) show(blocks[i]);
+        if (blocks[i].contains(el)) break;
       }
-      if (caret.parentNode) caret.parentNode.removeChild(caret);
       busy = false;
+      pump();
     };
   }
 

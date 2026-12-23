@@ -40,7 +40,7 @@ button,select,input,textarea{font:inherit}
 :focus-visible{outline:2px solid var(--wbg-accent2);outline-offset:1px}
 
 #attr{background:#eefaf0;color:#15803d;font-size:15px;font-weight:600;text-align:center;
-  padding:9px 18px;border-bottom:1px solid #c3e6c9;line-height:1.5}
+  padding:9px 18px;border-bottom:1px solid #c3e6c9;line-height:1.5;text-wrap:balance}
 #attr a{color:#15803d;text-decoration:underline}
 #attr .who{font-weight:700}
 
@@ -96,7 +96,11 @@ button,select,input,textarea{font:inherit}
 .thead .hc{padding:7px 8px;font-size:13px;font-weight:700;color:var(--wbg-muted);
   line-height:1.15;cursor:pointer;display:flex;align-items:center;flex:0 0 auto}
 .thead .hc.num{justify-content:flex-end}
-.tview{height:520px;overflow-y:auto;position:relative}
+.tview{max-height:520px;overflow-y:auto;position:relative}
+.tempty{padding:17px 12px;color:var(--wbg-muted)}
+.thead .hc i{font-style:normal;font-size:10px}
+sub{line-height:0}
+input::placeholder{text-overflow:ellipsis}
 .tspacer{position:relative}
 .trow{position:absolute;left:0;right:0;height:32px;display:flex;align-items:center;
   border-bottom:1px solid #eef1f4;cursor:pointer;background:#fff}
@@ -262,16 +266,39 @@ select:hover{border-color:var(--wbg-accent)}
   #titlebar{padding:12px 16px 10px}
   #tabbar{padding:8px 16px 12px;gap:16px}
   .view{padding:14px 16px}
-  .tview{height:420px}
-  input[type=number]{width:80px}
+  .tview{max-height:420px}
+  .sgrid{grid-template-columns:minmax(0,1fr)}
+  .covstrip,.notebox,.footnote,.prose,.prose p,.prose li{text-align:left}
+  #attr{font-size:13px;padding:7px 14px}
 }
+/* one scrolling row of tabs where the three groups would stack */
+@media(max-width:1000px){
+  #tabbar{flex-wrap:nowrap;overflow-x:auto;gap:8px;padding:9px 16px;scrollbar-width:none}
+  #tabbar::-webkit-scrollbar{display:none}
+  .tabgroup>.glabel{display:none}
+  .tabgroup .pills{flex-wrap:nowrap}
+  .tab{white-space:nowrap}
+}
+@media(max-width:700px){
+  #titlebar h1{font-size:19px;flex:1;min-width:0;line-height:1.25}
+  #titlebar .stats{flex-basis:100%}
+  .field{flex-wrap:wrap}
+  .targets{display:grid;grid-template-columns:1fr 1fr;align-items:end}
+  .targets .lb{flex-basis:100%}
+  .gate-left{padding:24px 16px}
+  #foot{padding-left:16px;padding-right:16px}
+}
+.auth-wait #aout{visibility:hidden}
+.tw-wait{opacity:0}
+.prose .eq,#calib-table{overflow-x:auto;overflow-y:hidden}
+input[type=number]{width:92px}
 
 </style>
 </head>
 <body>
 
 <div id="attr">
-  <span class="who">Jwearia Hoque Nowrin</span> · Dental Department, Chittagong Medical College Hospital, Chittagong, Bangladesh · <span class="who">Saifuddin Zafar</span> · Department of Mechanical Engineering, Bangladesh University of Engineering and Technology (BUET), Dhaka, Bangladesh · <span class="who">Md Habibur Rahman</span> · School of Materials Engineering, Purdue University, West Lafayette, Indiana, USA · <a href="mailto:imd.habiburrahman@gmail.com">imd.habiburrahman@gmail.com</a> · <a href="https://msehabibur.github.io">msehabibur.github.io</a> · If you use this library, please cite the associated paper.
+  <span class="who">Jwearia Hoque Nowrin</span> · Dental Department, Chittagong Medical College Hospital, Chittagong, Bangladesh · <span class="who">Saifuddin Zafar</span> · Department of Mechanical Engineering, Bangladesh University of Engineering and Technology (BUET), Dhaka, Bangladesh · <span class="who">Md Habibur Rahman</span> · School of Materials Engineering, Purdue University, West Lafayette, Indiana, USA · <a href="mailto:imd.habiburrahman@gmail.com">imd.habiburrahman@gmail.com</a> · <a href="https://msehabibur.github.io">msehabibur.github.io</a> · If you use this library, please cite the <a href="https://doi.org/10.1021/acsabm.6c01340" target="_blank" rel="noopener">associated paper</a>.
 </div>
 
 <div id="titlebar">
@@ -401,22 +428,26 @@ select:hover{border-color:var(--wbg-accent)}
 <!-- ================================================ INVERSE DESIGN -->
 <div class="view" id="view-design">
   <div class="filterrow">
-    <span class="field">Young's modulus <input type="number" id="tE" value="85" step="1"> GPa</span>
-    <span class="field">density <input type="number" id="trho" value="3.0" step="0.1"> g/cm³</span>
-    <span class="field">weight on modulus <input type="number" id="wE" value="0.5" step="0.1" min="0" max="1"></span>
-    <span class="field">weight on density <input type="number" id="wrho" value="0.5" step="0.1" min="0" max="1"></span>
+    <span class="field">start from
+      <button class="cpill" data-t="enamel" title="85 GPa, 3.0 g/cm³">Enamel</button>
+      <button class="cpill" data-t="dentin" title="20 GPa, 2.1 g/cm³">Dentin</button>
+      <button class="cpill" data-t="implant" title="110 GPa, 4.4 g/cm³">Implant</button>
+    </span>
     <span class="field">search space
       <select id="dspace">
         <option value="enamel">enamel decoder, 237,061 compositions</option>
         <option value="dentin">dentin decoder, 17,798 compositions</option>
       </select>
     </span>
-    <button class="cpill" data-t="enamel" title="85 GPa, 3.0 g/cm³">Enamel</button>
-    <button class="cpill" data-t="dentin" title="20 GPa, 2.1 g/cm³">Dentin</button>
-    <button class="cpill" data-t="implant" title="110 GPa, 4.4 g/cm³">Implant</button>
     <button class="go" id="dgo">Rank</button>
     <button class="btn" id="dcsv">Download CSV</button>
     <button class="btn" id="dlink">Copy link</button>
+  </div>
+  <div class="filterrow targets">
+    <span class="field"><span class="lb">Young's modulus</span> <input type="number" id="tE" value="85" step="1" min="0"> GPa</span>
+    <span class="field"><span class="lb">density</span> <input type="number" id="trho" value="3.0" step="0.1" min="0"> g/cm³</span>
+    <span class="field"><span class="lb">weight on modulus</span> <input type="number" id="wE" value="0.5" step="0.1" min="0" max="1"></span>
+    <span class="field"><span class="lb">weight on density</span> <input type="number" id="wrho" value="0.5" step="0.1" min="0" max="1"></span>
   </div>
   <div class="covstrip" id="rcov">Set a target and the table updates. The whole enumerated composition
     space is scored against your target with the same objective the genetic algorithm minimises.</div>
@@ -592,7 +623,9 @@ doubling every count first if that sum is odd, which is how a single count can e
    listboxes came out as bare lists because their stylesheet was not in the old HTML.
    The page carries its own build stamp, checks it against version.json, and reloads
    itself once through a fresh URL when it is behind. */
-window.__BUILD__ = "20261223-055543";
+window.__BUILD__ = "20261223-060958";
+document.documentElement.classList.add("auth-wait");
+window.__COUNTS__ = { training: 2252, enumerated: 254859 };
 (function () {
   try {
     fetch("version.json", { cache: "no-store" }).then(function (r) { return r.json(); })
@@ -612,7 +645,7 @@ window.__BUILD__ = "20261223-055543";
 <script defer src="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore-compat.js"></script>
 <script>window.__FIREBASE__ = {"apiKey":"AIzaSyBTOc90s0mhXvBozIVihOrc2UwkVnqDh9E","authDomain":"bioceramics-library.firebaseapp.com","projectId":"bioceramics-library","storageBucket":"bioceramics-library.firebasestorage.app","messagingSenderId":"1074385990225","appId":"1:1074385990225:web:561fe18b5e2ecb383e7e70"};</script>
-<script src="engine.js?v=20261223-055543"></script>
-<script src="app.js?v=20261223-055543"></script>
+<script src="engine.js?v=20261223-060958"></script>
+<script src="app.js?v=20261223-060958"></script>
 </body>
 </html>
